@@ -1,0 +1,6 @@
+{
+  "name": "FreeProperty.in",
+  "description": "Zero Brokerage. Zero Hassle. India's PropTech marketplace connecting buyers, tenants, owners, builders and developers with subscriptions, AI property search, rental agreements, home services, and a Super Admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
