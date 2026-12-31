@@ -1,0 +1,45 @@
+name: FreeProperty Android review APK
+on:
+  push:
+    branches: [android-client-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Create Android review shell
+        run: |
+          mkdir -p android-review/www
+          cd android-review
+          npm init -y
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          printf '%s' '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FreeProperty.in</title><body><p>Connect to the internet to use FreeProperty.in.</p></body></html>' > www/index.html
+          cat > capacitor.config.json <<'EOF'
+          {"appId":"in.freeproperty.review","appName":"FreeProperty.in","webDir":"www","server":{"url":"https://freeproperty-in.ai.studio/","cleartext":false},"android":{"allowMixedContent":false}}
+          EOF
+          npx cap add android
+          npx cap sync android
+      - name: Build installable review APK
+        working-directory: android-review/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/FreeProperty-Client-Review.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review.apk" || find "$ANDROID_HOME/build-tools" -name apksigner -type f -print -quit | xargs -I{} {} verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreeProperty-Client-Review
+          path: ${{ runner.temp }}/FreeProperty-Client-Review.apk
+          if-no-files-found: error
+          retention-days: 14
