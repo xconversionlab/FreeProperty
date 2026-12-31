@@ -30,16 +30,126 @@ jobs:
           EOF
           npx cap add android
           npx cap sync android
+      - name: Add temporary review passcode screen and branded icon
+        working-directory: android-review/android
+        run: |
+          mkdir -p app/src/main/java/in/freeproperty/review app/src/main/res/drawable
+          cat > app/src/main/java/in/freeproperty/review/ReviewEntryActivity.java <<'EOF'
+          package in.freeproperty.review;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.text.InputFilter;
+          import android.text.InputType;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.inputmethod.EditorInfo;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import java.nio.charset.StandardCharsets;
+          import java.security.MessageDigest;
+
+          public class ReviewEntryActivity extends Activity {
+              private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+              private GradientDrawable rounded(int color) {
+                  GradientDrawable b = new GradientDrawable();
+                  b.setColor(color); b.setCornerRadius(dp(14)); return b;
+              }
+              private TextView label(String text, int size, int color, boolean bold) {
+                  TextView v = new TextView(this);
+                  v.setText(text); v.setTextSize(size); v.setTextColor(color);
+                  if (bold) v.setTypeface(null, Typeface.BOLD);
+                  return v;
+              }
+              @Override public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setStatusBarColor(Color.WHITE);
+                  getWindow().setNavigationBarColor(Color.WHITE);
+                  getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER);
+                  root.setBackgroundColor(Color.WHITE); root.setPadding(dp(28), dp(28), dp(28), dp(28));
+                  LinearLayout content = new LinearLayout(this);
+                  content.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(content, new LinearLayout.LayoutParams(-1, -2));
+                  TextView brand = label("FreeProperty.in", 30, 0xff164e46, true);
+                  content.addView(brand);
+                  TextView intro = label("Enter your access passcode to continue.", 16, 0xff475569, false);
+                  intro.setPadding(0,dp(12),0,dp(24)); content.addView(intro);
+                  EditText pin = new EditText(this);
+                  pin.setHint("6-digit passcode"); pin.setSingleLine(true);
+                  pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                  pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
+                  pin.setImeOptions(EditorInfo.IME_ACTION_GO);
+                  pin.setTextColor(0xff0f172a); pin.setHintTextColor(0xff64748b);
+                  pin.setPadding(dp(16),0,dp(16),0); pin.setBackground(rounded(0xfff1f5f4));
+                  content.addView(pin,new LinearLayout.LayoutParams(-1,dp(56)));
+                  TextView error = label("", 14, 0xffb42318, false);
+                  error.setPadding(0,dp(8),0,dp(8)); content.addView(error);
+                  Button next = new Button(this); next.setText("Continue");
+                  next.setAllCaps(false); next.setTextColor(Color.WHITE);
+                  next.setTextSize(16); next.setBackground(rounded(0xff164e46));
+                  content.addView(next,new LinearLayout.LayoutParams(-1,dp(54)));
+                  View.OnClickListener submit = view -> {
+                      String value = pin.getText().toString();
+                      try {
+                          byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+                          StringBuilder actual = new StringBuilder();
+                          for (byte b : hash) actual.append(String.format("%02x", b & 255));
+                          if (actual.toString().equals("ENTRY_HASH")) {
+                              startActivity(new Intent(this, MainActivity.class)); finish(); return;
+                          }
+                      } catch (Exception ignored) { }
+                      error.setText("Incorrect passcode. Please try again.");
+                      pin.setText(""); pin.requestFocus();
+                  };
+                  next.setOnClickListener(submit);
+                  pin.setOnEditorActionListener((v, action, event) -> {
+                      if(action == EditorInfo.IME_ACTION_GO) { submit.onClick(next); return true; }
+                      return false;
+                  });
+                  setContentView(root);
+              }
+          }
+          EOF
+          sed -i "s/ENTRY_HASH/$(printf '%s' '583917' | sha256sum | cut -d' ' -f1)/" app/src/main/java/in/freeproperty/review/ReviewEntryActivity.java
+          cat > app/src/main/res/drawable/freeproperty_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#164E46" android:pathData="M0,0H108V108H0Z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M54,24L19,51L24,58L30,53V84H46V64H62V84H78V53L84,58L89,51Z"/>
+          </vector>
+          EOF
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E
+          path='app/src/main/AndroidManifest.xml'
+          ns='http://schemas.android.com/apk/res/android'; E.register_namespace('android',ns)
+          A=lambda name:'{'+ns+'}'+name
+          t=E.parse(path); app=t.getroot().find('application')
+          app.set(A('icon'),'@drawable/freeproperty_launcher')
+          app.set(A('roundIcon'),'@drawable/freeproperty_launcher')
+          main=next(a for a in app.findall('activity') if a.get(A('name'),'').endswith('MainActivity'))
+          launcher=next(f for f in main.findall('intent-filter') if any(c.get(A('name'))=='android.intent.category.LAUNCHER' for c in f.findall('category')))
+          main.remove(launcher); main.set(A('exported'),'false')
+          gate=E.Element('activity',{A('name'):'.ReviewEntryActivity',A('exported'):'true',A('theme'):'@style/AppTheme.NoActionBar'})
+          gate.append(launcher); app.insert(0,gate)
+          t.write(path,encoding='utf-8',xml_declaration=True)
+          PY
       - name: Build installable review APK
         working-directory: android-review/android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/FreeProperty-Client-Review.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review.apk" || find "$ANDROID_HOME/build-tools" -name apksigner -type f -print -quit | xargs -I{} {} verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk" || find "$ANDROID_HOME/build-tools" -name apksigner -type f -print -quit | xargs -I{} {} verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: FreeProperty-Client-Review
-          path: ${{ runner.temp }}/FreeProperty-Client-Review.apk
+          name: FreeProperty-Client-Review-v2
+          path: ${{ runner.temp }}/FreeProperty-Client-Review-v2.apk
           if-no-files-found: error
           retention-days: 14
