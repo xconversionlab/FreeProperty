@@ -26,7 +26,7 @@ jobs:
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
           printf '%s' '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FreeProperty.in</title><body><p>Connect to the internet to use FreeProperty.in.</p></body></html>' > www/index.html
           cat > capacitor.config.json <<'EOF'
-          {"appId":"in.freeproperty.review","appName":"FreeProperty.in","webDir":"www","server":{"url":"https://freeproperty-in.ai.studio/","cleartext":false},"android":{"allowMixedContent":false}}
+          {"appId":"in.freeproperty.review","appName":"FreeProperty.in","webDir":"www","server":{"url":"https://freeproperty-in.ai.studio/","cleartext":false},"android":{"allowMixedContent":false,"adjustMarginsForEdgeToEdge":"auto"}}
           EOF
           npx cap add android
           npx cap sync android
@@ -69,17 +69,21 @@ jobs:
               }
               @Override public void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-                  getWindow().setStatusBarColor(Color.WHITE);
-                  getWindow().setNavigationBarColor(Color.WHITE);
+                  getWindow().setStatusBarColor(0xffFFFDF5);
+                  getWindow().setNavigationBarColor(0xffFFFDF5);
                   getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER);
-                  root.setBackgroundColor(Color.WHITE); root.setPadding(dp(28), dp(28), dp(28), dp(28));
+                  root.setBackgroundColor(0xffFFFDF5); root.setPadding(dp(28), dp(28), dp(28), dp(28));
                   LinearLayout content = new LinearLayout(this);
                   content.setOrientation(LinearLayout.VERTICAL);
                   root.addView(content, new LinearLayout.LayoutParams(-1, -2));
-                  TextView brand = label("FreeProperty.in", 30, 0xff164e46, true);
+                  android.widget.ImageView mark = new android.widget.ImageView(this);
+                  mark.setImageResource(R.drawable.freeproperty_launcher);
+                  content.addView(mark,new LinearLayout.LayoutParams(dp(64),dp(64)));
+                  TextView brand = label("FreeProperty.in", 30, 0xff1A1200, true);
                   content.addView(brand);
+                  content.addView(label("Zero Brokerage · All India", 14, 0xff7A5C00, true));
                   TextView intro = label("Enter your access passcode to continue.", 16, 0xff475569, false);
                   intro.setPadding(0,dp(12),0,dp(24)); content.addView(intro);
                   EditText pin = new EditText(this);
@@ -88,13 +92,13 @@ jobs:
                   pin.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
                   pin.setImeOptions(EditorInfo.IME_ACTION_GO);
                   pin.setTextColor(0xff0f172a); pin.setHintTextColor(0xff64748b);
-                  pin.setPadding(dp(16),0,dp(16),0); pin.setBackground(rounded(0xfff1f5f4));
+                  pin.setPadding(dp(16),0,dp(16),0); pin.setBackground(rounded(0xffFFF8E1));
                   content.addView(pin,new LinearLayout.LayoutParams(-1,dp(56)));
                   TextView error = label("", 14, 0xffb42318, false);
                   error.setPadding(0,dp(8),0,dp(8)); content.addView(error);
                   Button next = new Button(this); next.setText("Continue");
-                  next.setAllCaps(false); next.setTextColor(Color.WHITE);
-                  next.setTextSize(16); next.setBackground(rounded(0xff164e46));
+                  next.setAllCaps(false); next.setTextColor(0xff1A1200);
+                  next.setTextSize(16); next.setBackground(rounded(0xffF7B731));
                   content.addView(next,new LinearLayout.LayoutParams(-1,dp(54)));
                   View.OnClickListener submit = view -> {
                       String value = pin.getText().toString();
@@ -121,8 +125,10 @@ jobs:
           sed -i "s/ENTRY_HASH/$(printf '%s' '583917' | sha256sum | cut -d' ' -f1)/" app/src/main/java/in/freeproperty/review/ReviewEntryActivity.java
           cat > app/src/main/res/drawable/freeproperty_launcher.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#164E46" android:pathData="M0,0H108V108H0Z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M54,24L19,51L24,58L30,53V84H46V64H62V84H78V53L84,58L89,51Z"/>
+              <path android:fillColor="#F7B731" android:pathData="M0,0H108V108H0Z"/>
+              <path android:fillColor="#FFFDF5" android:pathData="M13,13H95V95H13Z"/>
+              <path android:fillColor="#C8920A" android:pathData="M54,25L22,51L28,58L54,37L80,58L86,51Z"/>
+              <path android:fillColor="#1A1200" android:pathData="M34,54L54,38L74,54V82H60V65H48V82H34Z"/>
           </vector>
           EOF
           python3 - <<'PY'
@@ -145,11 +151,11 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk" || find "$ANDROID_HOME/build-tools" -name apksigner -type f -print -quit | xargs -I{} {} verify --verbose "$RUNNER_TEMP/FreeProperty-Client-Review-v2.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/FreeProperty-Mobile-Review-v3.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$RUNNER_TEMP/FreeProperty-Mobile-Review-v3.apk" || find "$ANDROID_HOME/build-tools" -name apksigner -type f -print -quit | xargs -I{} {} verify --verbose "$RUNNER_TEMP/FreeProperty-Mobile-Review-v3.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: FreeProperty-Client-Review-v2
-          path: ${{ runner.temp }}/FreeProperty-Client-Review-v2.apk
+          name: FreeProperty-Mobile-Review-v3
+          path: ${{ runner.temp }}/FreeProperty-Mobile-Review-v3.apk
           if-no-files-found: error
           retention-days: 14
